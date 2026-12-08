@@ -11,6 +11,8 @@ RUN uv sync --frozen --no-dev --no-install-project
 
 ENV PATH="/code/.venv/bin:$PATH"
 
+COPY alembic.ini ./
+COPY migrations ./migrations
 COPY app ./app
 
 CMD ["fastapi", "run", "app/main.py", "--host", "0.0.0.0", "--port", "8000"]

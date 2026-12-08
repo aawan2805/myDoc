@@ -8,6 +8,8 @@ dependencies = [
     "pydantic-settings>=2.6",
     "sqlalchemy[asyncio]>=2.0",
     "asyncpg>=0.30",
+    "alembic>=1.20.1",
+    "pgvector>=0.5.1",
 ]
 
 [dependency-groups]
