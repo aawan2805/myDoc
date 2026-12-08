@@ -2,7 +2,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.api import health
+from app.api import documents, health
 from app.db import engine
 
 
@@ -14,3 +14,4 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="myDoc", lifespan=lifespan)
 app.include_router(health.router)
+app.include_router(documents.router)
