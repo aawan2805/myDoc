@@ -1,0 +1,16 @@
+[project]
+name = "mydoc"
+version = "0.1.0"
+description = "RAG sobre tus documentos con FastAPI, pgvector, Gemini y Claude"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi[standard]>=0.115",
+    "pydantic-settings>=2.6",
+    "sqlalchemy[asyncio]>=2.0",
+    "asyncpg>=0.30",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+]
