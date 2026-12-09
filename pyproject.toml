@@ -10,6 +10,10 @@ dependencies = [
     "asyncpg>=0.30",
     "alembic>=1.20.1",
     "pgvector>=0.5.1",
+    "celery[redis]>=5.7.0",
+    "pypdf>=7.3.1",
+    "psycopg[binary]>=3.3.10",
+    "google-genai>=3.8.0",
 ]
 
 [dependency-groups]

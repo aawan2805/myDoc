@@ -12,6 +12,25 @@ services:
       timeout: 3s
       retries: 10
 
+  redis:
+    image: redis:7-alpine
+
+  worker:
+    build: .
+    env_file: .env
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    volumes:
+      - ./app:/code/app
+      # El mismo volumen que la API: el worker necesita leer los archivos subidos.
+      - uploads:/code/storage
+    # --beat ejecuta también las tareas periódicas (el rescate de atascados).
+    # Con un solo worker vale; con varios, beat debe ir en un servicio aparte.
+    command: celery -A app.worker worker --beat --loglevel=info
+
   api:
     build: .
     env_file: .env
@@ -20,6 +39,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_started
     volumes:
       - ./app:/code/app
       - ./migrations:/code/migrations
