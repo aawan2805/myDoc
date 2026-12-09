@@ -1,4 +1,3 @@
-import codecs
 import hashlib
 from typing import Annotated
 from uuid import UUID
@@ -14,65 +13,15 @@ from app.db import get_session
 from app.models import Document
 from app.schemas import DocumentOut
 from app.storage import LocalStorage
+from app.uploads import detect_extension, read_upload
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 
 storage = LocalStorage(settings.storage_dir)
 
-READ_CHUNK_SIZE = 1024 * 1024  # leemos el archivo de 1 MB en 1 MB
 
-
-async def inspect_upload(file: UploadFile) -> tuple[str, str]:
-    """Lee el archivo por trozos y devuelve (hash SHA-256, extensión real).
-
-    Comprueba el tamaño mientras lee, y el tipo mirando el contenido,
-    no el nombre ni la cabecera Content-Type (las dos las controla el cliente).
-    """
-    max_bytes = settings.max_upload_mb * 1024 * 1024
-    hasher = hashlib.sha256()
-    size = 0
-    first_bytes = b""
-    utf8 = codecs.getincrementaldecoder("utf-8")()
-    is_text = True
-
-    while chunk := await file.read(READ_CHUNK_SIZE):
-        size += len(chunk)
-        if size > max_bytes:
-            raise HTTPException(
-                status.HTTP_413_CONTENT_TOO_LARGE,
-                f"El archivo supera el límite de {settings.max_upload_mb} MB.",
-            )
-        if not first_bytes:
-            first_bytes = chunk[:5]
-        hasher.update(chunk)
-        if is_text:
-            try:
-                utf8.decode(chunk)
-            except UnicodeDecodeError:
-                is_text = False
-
-    if size == 0:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "El archivo está vacío.")
-
-    if is_text:
-        try:
-            utf8.decode(b"", final=True)  # ¿el archivo termina a mitad de un carácter?
-        except UnicodeDecodeError:
-            is_text = False
-
-    if first_bytes == b"%PDF-":  # los "magic bytes" de todo PDF
-        extension = "pdf"
-    elif is_text:
-        # Aquí el nombre sí vale: solo decide entre dos tipos de texto igual de inofensivos.
-        extension = "md" if (file.filename or "").lower().endswith(".md") else "txt"
-    else:
-        raise HTTPException(
-            status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
-            "Solo se aceptan PDF, TXT y MD.",
-        )
-
-    await file.seek(0)  # volvemos al principio para poder guardarlo
-    return hasher.hexdigest(), extension
+async def find_by_hash(session: AsyncSession, content_hash: str) -> Document | None:
+    return await session.scalar(select(Document).where(Document.content_hash == content_hash))
 
 
 def duplicate_error(document_id: UUID) -> HTTPException:
@@ -88,32 +37,32 @@ async def upload_document(
     session: Annotated[AsyncSession, Depends(get_session)],
     description: str | None = None,
 ) -> Document:
-    content_hash, extension = await inspect_upload(file)
+    filename = file.filename or "sin_nombre"
+    content = await read_upload(file, settings.max_upload_mb)
+    extension = detect_extension(content, filename)
+    content_hash = hashlib.sha256(content).hexdigest()
 
-    existing = await session.scalar(select(Document).where(Document.content_hash == content_hash))
-    if existing:
+    if existing := await find_by_hash(session, content_hash):
         raise duplicate_error(existing.id)
 
-    # Escribir en disco es bloqueante: lo mandamos a un hilo aparte
-    # para no parar el event loop mientras tanto.
-    await run_in_threadpool(storage.save, f"{content_hash}.{extension}", file.file)
+    # Escribir en disco bloquea: lo hace otro hilo para no parar el event loop.
+    key = f"{content_hash}.{extension}"
+    await run_in_threadpool(storage.save, key, content)
 
-    document = Document(
-        filename=file.filename or f"sin_nombre.{extension}",
-        description=description,
-        content_hash=content_hash,
-    )
+    document = Document(filename=filename, description=description, content_hash=content_hash)
     session.add(document)
     try:
         await session.commit()
     except IntegrityError:
-        # Dos subidas del mismo archivo a la vez: las dos pasan el SELECT de
-        # arriba, pero la restricción UNIQUE de la BD solo deja ganar a una.
+        # Otra petición subió el mismo archivo a la vez y ganó: la restricción
+        # UNIQUE de la BD es la que de verdad lo impide. Su archivo es idéntico
+        # al nuestro (mismo hash = misma ruta), así que no borramos nada.
         await session.rollback()
-        existing = await session.scalar(
-            select(Document).where(Document.content_hash == content_hash)
-        )
-        raise duplicate_error(existing.id)
+        raise duplicate_error((await find_by_hash(session, content_hash)).id)
+    except Exception:
+        # Cualquier otro fallo: borramos el archivo para no dejarlo huérfano.
+        await run_in_threadpool(storage.delete, key)
+        raise
 
     # TODO (siguiente paso): mandar el documento a procesar (chunking + embeddings).
     return document

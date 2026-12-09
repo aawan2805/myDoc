@@ -1,13 +1,11 @@
-import shutil
 from pathlib import Path
-from typing import BinaryIO
 
 
 class LocalStorage:
     """Guarda los archivos originales en una carpeta del disco.
 
-    El resto del código solo usa `save` y `open`. Si algún día pasamos a S3,
-    basta con escribir una clase `S3Storage` con los mismos métodos.
+    El resto del código solo usa `save`, `read` y `delete`. Si algún día pasamos
+    a S3, basta con escribir una clase `S3Storage` con los mismos métodos.
     """
 
     def __init__(self, base_dir: str) -> None:
@@ -19,9 +17,11 @@ class LocalStorage:
         # así que no puede contener "../" ni rutas absolutas.
         return self.base_dir / key
 
-    def save(self, key: str, source: BinaryIO) -> None:
-        with self._path(key).open("wb") as destination:
-            shutil.copyfileobj(source, destination)
+    def save(self, key: str, content: bytes) -> None:
+        self._path(key).write_bytes(content)
 
-    def open(self, key: str) -> BinaryIO:
-        return self._path(key).open("rb")
+    def read(self, key: str) -> bytes:
+        return self._path(key).read_bytes()
+
+    def delete(self, key: str) -> None:
+        self._path(key).unlink(missing_ok=True)
