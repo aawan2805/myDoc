@@ -1,6 +1,9 @@
+from pathlib import Path
+
 from fastapi import HTTPException, UploadFile, status
 
 READ_CHUNK_SIZE = 1024 * 1024  # 1 MB
+ALLOWED_EXTENSIONS = ("pdf", "txt", "md")
 
 
 async def read_upload(file: UploadFile, max_mb: int) -> bytes:
@@ -18,15 +21,26 @@ async def read_upload(file: UploadFile, max_mb: int) -> bytes:
     return bytes(content)
 
 
+def unsupported(message: str) -> HTTPException:
+    return HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, message)
+
+
 def detect_extension(content: bytes, filename: str) -> str:
-    """Decide el tipo mirando el contenido, no el nombre ni el Content-Type."""
-    if content.startswith(b"%PDF-"):  # los "magic bytes" de todo PDF
-        return "pdf"
+    """Valida la extensión del nombre y comprueba que el contenido coincide con ella.
+
+    La extensión la elige el usuario, así que no basta: también miramos los bytes.
+    """
+    extension = Path(filename).suffix.lower().removeprefix(".")
+    if extension not in ALLOWED_EXTENSIONS:
+        raise unsupported(f"Solo se aceptan: {', '.join(ALLOWED_EXTENSIONS)}.")
+
+    if extension == "pdf":
+        if not content.startswith(b"%PDF-"):  # los "magic bytes" de todo PDF
+            raise unsupported("El archivo no es un PDF válido.")
+        return extension
+
     try:
         content.decode("utf-8")
     except UnicodeDecodeError:
-        raise HTTPException(
-            status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "Solo se aceptan PDF, TXT y MD."
-        )
-    # Es texto: aquí el nombre solo decide entre dos tipos igual de inofensivos.
-    return "md" if filename.lower().endswith(".md") else "txt"
+        raise unsupported("El archivo no es texto UTF-8.")
+    return extension
