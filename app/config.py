@@ -8,5 +8,9 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     anthropic_api_key: str = ""
 
+    # Subida de documentos
+    storage_dir: str = "storage"
+    max_upload_mb: int = 20
+
 
 settings = Settings()

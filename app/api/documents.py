@@ -1,0 +1,79 @@
+import hashlib
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, status
+from fastapi.concurrency import run_in_threadpool
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.config import settings
+from app.db import get_session
+from app.models import Document
+from app.schemas import DocumentOut
+from app.storage import LocalStorage
+from app.uploads import detect_extension, read_upload
+
+router = APIRouter(prefix="/documents", tags=["documents"])
+
+storage = LocalStorage(settings.storage_dir)
+
+
+async def find_by_hash(session: AsyncSession, content_hash: str) -> Document | None:
+    return await session.scalar(select(Document).where(Document.content_hash == content_hash))
+
+
+def duplicate_error(document_id: UUID) -> HTTPException:
+    return HTTPException(
+        status.HTTP_409_CONFLICT,
+        {"message": "Este documento ya se había subido.", "document_id": str(document_id)},
+    )
+
+
+@router.post("", status_code=status.HTTP_202_ACCEPTED, response_model=DocumentOut)
+async def upload_document(
+    file: UploadFile,
+    session: Annotated[AsyncSession, Depends(get_session)],
+    description: str | None = None,
+) -> Document:
+    filename = file.filename or "sin_nombre"
+    content = await read_upload(file, settings.max_upload_mb)
+    extension = detect_extension(content, filename)
+    content_hash = hashlib.sha256(content).hexdigest()
+
+    if existing := await find_by_hash(session, content_hash):
+        raise duplicate_error(existing.id)
+
+    # Escribir en disco bloquea: lo hace otro hilo para no parar el event loop.
+    key = f"{content_hash}.{extension}"
+    await run_in_threadpool(storage.save, key, content)
+
+    document = Document(filename=filename, description=description, content_hash=content_hash)
+    session.add(document)
+    try:
+        await session.commit()
+    except IntegrityError:
+        # Otra petición subió el mismo archivo a la vez y ganó: la restricción
+        # UNIQUE de la BD es la que de verdad lo impide. Su archivo es idéntico
+        # al nuestro (mismo hash = misma ruta), así que no borramos nada.
+        await session.rollback()
+        raise duplicate_error((await find_by_hash(session, content_hash)).id)
+    except Exception:
+        # Cualquier otro fallo: borramos el archivo para no dejarlo huérfano.
+        await run_in_threadpool(storage.delete, key)
+        raise
+
+    # TODO (siguiente paso): mandar el documento a procesar (chunking + embeddings).
+    return document
+
+
+@router.get("/{document_id}", response_model=DocumentOut)
+async def get_document(
+    document_id: UUID,
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> Document:
+    document = await session.get(Document, document_id)
+    if document is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Documento no encontrado.")
+    return document
