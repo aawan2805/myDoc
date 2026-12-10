@@ -14,7 +14,7 @@ from app.errors import DocumentNotFound, DuplicateDocument
 from app.models import Document
 from app.schemas import DocumentOut
 from app.storage import LocalStorage
-from app.tasks import process_document
+from app.celery_tasks import process_document
 from app.uploads import detect_extension, read_upload
 
 router = APIRouter(prefix="/documents", tags=["documents"])

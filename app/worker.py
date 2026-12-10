@@ -2,7 +2,7 @@ from celery import Celery
 
 from app.config import settings
 
-celery_app = Celery("mydoc", broker=settings.redis_url, include=["app.tasks"])
+celery_app = Celery("mydoc", broker=settings.redis_url, include=["app.celery_tasks"])
 
 celery_app.conf.update(
     # Confirmar la tarea al TERMINAR, no al empezar: si el worker muere a mitad,
@@ -15,7 +15,7 @@ celery_app.conf.update(
     task_ignore_result=True,
     beat_schedule={
         "rescatar-documentos-atascados": {
-            "task": "app.tasks.rescue_stuck_documents",
+            "task": "app.celery_tasks.rescue_stuck_documents",
             "schedule": 5 * 60,  # cada 5 minutos
         },
     },
