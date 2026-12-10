@@ -5,7 +5,6 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     database_url: str
-    gemini_api_key: str = ""
     anthropic_api_key: str = ""
 
     # Subida de documentos
@@ -14,7 +13,9 @@ class Settings(BaseSettings):
 
     # Procesado en segundo plano
     redis_url: str = "redis://localhost:6379/0"
-    embedding_model: str = "gemini-embedding-001"
+    # Ollama corre en tu ordenador. Desde Docker se llega a él por host.docker.internal.
+    ollama_url: str = "http://localhost:11434"
+    embedding_model: str = "embeddinggemma:300m"
     embedding_batch_size: int = 50
     # Un documento en pending/processing sin señal de vida durante este tiempo
     # se considera atascado y se vuelve a encolar.

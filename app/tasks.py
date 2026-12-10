@@ -76,7 +76,9 @@ def embed_pending_chunks(session: Session, document: Document) -> None:
     embedder = get_embedder()
 
     for batch in batched(pending, settings.embedding_batch_size):
-        vectors = embedder.embed_documents([chunk.content for chunk in batch])
+        vectors = embedder.embed_documents(
+            [chunk.content for chunk in batch], title=Path(document.filename).stem
+        )
         for chunk, vector in zip(batch, vectors, strict=True):
             chunk.embedding = vector
         # Heartbeat: "sigo vivo". Así el rescate no lo confunde con uno atascado.

@@ -29,6 +29,8 @@ services:
       - uploads:/code/storage
     # --beat ejecuta también las tareas periódicas (el rescate de atascados).
     # Con un solo worker vale; con varios, beat debe ir en un servicio aparte.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"  # para llegar a Ollama (necesario en Linux)
     command: celery -A app.worker worker --beat --loglevel=info
 
   api:
@@ -45,6 +47,8 @@ services:
       - ./app:/code/app
       - ./migrations:/code/migrations
       - uploads:/code/storage
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     # Aplica las migraciones pendientes y luego arranca la API.
     command: sh -c "alembic upgrade head && fastapi dev app/main.py --host 0.0.0.0 --port 8000"
 

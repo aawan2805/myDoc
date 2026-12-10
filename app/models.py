@@ -35,7 +35,7 @@ class Document(Base):
         default=DocumentStatus.PENDING,
     )
     error: Mapped[str | None] = mapped_column(Text)
-    # Qué modelo generó los vectores de sus chunks (p. ej. "gemini-embedding-001").
+    # Qué modelo generó los vectores de sus chunks (p. ej. "embeddinggemma:300m").
     embedding_model: Mapped[str | None] = mapped_column(String(100))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
