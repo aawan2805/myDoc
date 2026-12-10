@@ -13,6 +13,7 @@ from app.db import get_session
 from app.models import Document
 from app.schemas import DocumentOut
 from app.storage import LocalStorage
+from app.tasks import process_document
 from app.uploads import detect_extension, read_upload
 
 router = APIRouter(prefix="/documents", tags=["documents"])
@@ -64,7 +65,14 @@ async def upload_document(
         await run_in_threadpool(storage.delete, key)
         raise
 
-    # TODO (siguiente paso): mandar el documento a procesar (chunking + embeddings).
+    # Encolar es una llamada de red a Redis (bloqueante): va a otro hilo.
+    # Si Redis no responde, no fallamos: el documento queda en pending y la
+    # tarea periódica de rescate lo encolará más tarde.
+    try:
+        await run_in_threadpool(process_document.delay, str(document.id))
+    except Exception:
+        pass
+
     return document
 
 
