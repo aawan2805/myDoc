@@ -1,6 +1,8 @@
 from pathlib import Path
 
-from fastapi import HTTPException, UploadFile, status
+from fastapi import UploadFile
+
+from app.errors import EmptyFile, FileTooLarge, UnsupportedFile
 
 READ_CHUNK_SIZE = 1024 * 1024  # 1 MB
 ALLOWED_EXTENSIONS = ("pdf", "txt", "md")
@@ -13,16 +15,10 @@ async def read_upload(file: UploadFile, max_mb: int) -> bytes:
     while chunk := await file.read(READ_CHUNK_SIZE):
         content += chunk
         if len(content) > max_bytes:
-            raise HTTPException(
-                status.HTTP_413_CONTENT_TOO_LARGE, f"El archivo supera el límite de {max_mb} MB."
-            )
+            raise FileTooLarge(max_mb)
     if not content:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "El archivo está vacío.")
+        raise EmptyFile()
     return bytes(content)
-
-
-def unsupported(message: str) -> HTTPException:
-    return HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, message)
 
 
 def detect_extension(content: bytes, filename: str) -> str:
@@ -32,15 +28,15 @@ def detect_extension(content: bytes, filename: str) -> str:
     """
     extension = Path(filename).suffix.lower().removeprefix(".")
     if extension not in ALLOWED_EXTENSIONS:
-        raise unsupported(f"Solo se aceptan: {', '.join(ALLOWED_EXTENSIONS)}.")
+        raise UnsupportedFile(f"Solo se aceptan: {', '.join(ALLOWED_EXTENSIONS)}.")
 
     if extension == "pdf":
         if not content.startswith(b"%PDF-"):  # los "magic bytes" de todo PDF
-            raise unsupported("El archivo no es un PDF válido.")
+            raise UnsupportedFile("El archivo no es un PDF válido.")
         return extension
 
     try:
         content.decode("utf-8")
     except UnicodeDecodeError:
-        raise unsupported("El archivo no es texto UTF-8.")
+        raise UnsupportedFile("El archivo no es texto UTF-8.")
     return extension
