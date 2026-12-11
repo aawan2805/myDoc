@@ -29,6 +29,7 @@ class ChunkOut(BaseModel):
 
 class SourceOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)  # lee de un objeto SQLAlchemy
+
     document: DocumentOut
     chunks: list[ChunkOut]
 
