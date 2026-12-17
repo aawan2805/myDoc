@@ -21,5 +21,11 @@ class Settings(BaseSettings):
     # se considera atascado y se vuelve a encolar.
     stuck_after_minutes: int = 10
 
+    llm_model = "llama3.2:3b"
+    llm_timeout = 120
+    llm_num_predict = 150
+    search_k = 4 # Para la búsqueda semántica
+    max_distance = 0.6 # También es para la búsqueda semántica
+
 
 settings = Settings()
