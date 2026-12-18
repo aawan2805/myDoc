@@ -24,8 +24,10 @@ class OllamaChat():
                 }
             }
             res = await client.post("/api/ask", json=payload)
-    except:
-        pass
+    except httpx.TimeOutException:
+        raise LLMTimeout
+    except https.ConnectError:
+        raise LLMUnavailabe
 
     
 
