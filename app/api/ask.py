@@ -35,7 +35,7 @@ async def ask(
     )
     if not found_chunks_question:
         # No chunks found means we return the message "Couldnt find results satisfying this query"
-        return None
+        return AskOut(question=question, answer="", answer_at=now(), sources=[])
     # Send the embedded query to Ollama Client
     llm_response = await OllamaChat.answer(found_chunks_question)
     return llm_response
