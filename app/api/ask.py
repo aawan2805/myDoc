@@ -12,7 +12,7 @@ from app.db import get_session
 from app.errors import DocumentNotFound, DuplicateDocument
 from app.models import Chunk
 from app.schemas import AskOut
-from app.processing.embeddings import OllamaEmbedder
+from app.processing.embeddings import get_embedder
 from app.processing.llm import OllamaChat
 
 
@@ -24,13 +24,13 @@ async def ask(
     session: Annotated[AsyncSession, Depends(get_session)]
 ) -> Document:
     # Do the question's embedding
-    embedded_question = await run_in_threadpool(OllamaEmbedder.embed_documents, question)
+    embedded_question = await run_in_threadpool(get_embedder().embed_query, question)
     # Search in DB
-    found_chunks_question = (
+    found_chunks_question = await (
         session.query(Chunk)
         .order_by(Chunk.embedding.cosine_distance(embedded_question))
         .limit(settings.search_k)
-        .where(max_distance=settings.max_distance)
+        .where(Chunk.max_distance=settings.max_distance)
         .all()
     )
     if not found_chunks_question:
