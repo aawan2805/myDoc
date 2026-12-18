@@ -5,7 +5,7 @@ from typing import Annotated
 from app.models import Chunk
 
 class OllamaChat():
-  async def answer(query: Annotated[list, Chunk], chunks: int):
+  async def answer(self, query: Annotated[list, Chunk], chunks: int):
     system_prompt = ""
     docs = ""
     question = ""
@@ -15,7 +15,7 @@ class OllamaChat():
     try:
         with httpx.AsyncClient(base_url="http://127.0.0.1", timeout=settings.llm_timeout, follow_redirects=True) as client:
             payload = {
-                "stream:" False,
+                "stream", False,
                 "model": settings.llm_model,
                 "prompt": query,
                 "options": {
@@ -24,9 +24,9 @@ class OllamaChat():
                 }
             }
             res = await client.post("/api/ask", json=payload)
-    except httpx.TimeOutException:
+    except httpx.TimeoutException:
         raise LLMTimeout
-    except https.ConnectError:
+    except httpx.ConnectError:
         raise LLMUnavailabe
 
     
