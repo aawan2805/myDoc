@@ -13,17 +13,28 @@ class OllamaChat():
     llm_query = system_prompt + docs + question
 
     try:
-        with httpx.AsyncClient(base_url="http://127.0.0.1", timeout=settings.llm_timeout, follow_redirects=True) as client:
+        async with httpx.AsyncClient(base_url=settings.ollama_url, timeout=settings.llm_timeout, follow_redirects=True) as client:
             payload = {
+                "messages": [
+                  {
+                    "role": "system",
+                    "content": "Eres un asistente útil."
+                  },
+                  {
+                    "role": "user",
+                    "content": "Hola, ¿cómo estás?"
+                  }
+                ],
                 "stream", False,
                 "model": settings.llm_model,
-                "prompt": query,
                 "options": {
                     "num_predict": settings.num_predict,   # Max tokens to generate (-1 for infinite)
                     "num_ctx": settings.num_ctx,      # Context window size
                 }
             }
-            res = await client.post("/api/ask", json=payload)
+            res = await client.post("/api/chat", json=payload)
+            res.raise_for_status()
+            return res.json()["messages"]["content"]
     except httpx.TimeoutException:
         raise LLMTimeout
     except httpx.ConnectError:
