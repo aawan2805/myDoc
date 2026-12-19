@@ -1,20 +1,17 @@
-import hashlib
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, UploadFile, status
+from fastapi import APIRouter, Depends, status
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.db import get_session
-from app.errors import DocumentNotFound, DuplicateDocument
-from app.models import Chunk
+from app.models import Chunk, Document
 from app.schemas import AskOut
 from app.processing.embeddings import get_embedder
 from app.processing.llm import OllamaChat
-
+from datetime import datetime, timezone
 
 router = APIRouter(prefix="/ask", tags=["ask"])
 
@@ -36,7 +33,7 @@ async def ask(
 
     if not found_chunks_question:
         # No chunks found means we return the message "Couldnt find results satisfying this query"
-        return AskOut(question=question, answer="", answer_at=now(), sources=[])
+        return AskOut(question=question, answer="", answer_at=datetime.now(timezone.utc), sources=[])
     # Send the embedded query to Ollama Client
     llm_response = await OllamaChat.answer(found_chunks_question)
     if not llm_response["done"]:
