@@ -4,20 +4,11 @@ from app.config import settings
 from app.models import Chunk
 
 class OllamaChat():
-    async def answer(self, query: Annotated[list, Chunk], chunks: int):
+    async def answer(self, query: str, chunks: int):
         try:
             async with httpx.AsyncClient(base_url=settings.ollama_url, timeout=settings.llm_timeout, follow_redirects=True) as client:
                 payload = {
-                    "messages": [
-                      {
-                        "role": "system",
-                        "content": settings.llm_system_query
-                      },
-                      {
-                        "role": "user",
-                        "content": query
-                      }
-                    ],
+                    "messages": query,
                     "stream": False,
                     "model": settings.llm_model,
                     "options": {
