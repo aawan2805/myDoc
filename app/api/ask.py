@@ -24,16 +24,18 @@ async def ask(
     embedded_question = await run_in_threadpool(get_embedder().embed_query, question)
     # Search in DB
     distancia_expr = Chunk.embedding.cosine_distance(embedded_question)
-    found_chunks_question = (
+    result = await session.execute(
         select(Chunk, distancia_expr.label("distancia"))
         .where(distancia_expr < settings.max_distance)
         .order_by(distancia_expr)
         .limit(settings.search_k)
     )
+    found_chunks_question = result.all()
+
 
     if not found_chunks_question:
         # No chunks found means we return the message "Couldnt find results satisfying this query"
-        return AskOut(question=question, answer="", answer_at=datetime.now(timezone.utc), sources=[])
+        return AskOut(question=question, answer="Lacking info.", answer_at=datetime.now(timezone.utc), sources=[])
     # Send the embedded query to Ollama Client
     llm_response = await OllamaChat.answer(found_chunks_question)
     if not llm_response["done"]:
