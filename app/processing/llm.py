@@ -6,30 +6,24 @@ from app.models import Chunk
 
 class OllamaChat():
   async def answer(self, query: Annotated[list, Chunk], chunks: int):
-    system_prompt = ""
-    docs = ""
-    question = ""
-
-    llm_query = system_prompt + docs + question
-
     try:
         async with httpx.AsyncClient(base_url=settings.ollama_url, timeout=settings.llm_timeout, follow_redirects=True) as client:
             payload = {
                 "messages": [
                   {
                     "role": "system",
-                    "content": "Eres un asistente útil."
+                    "content": settings.llm_system_query
                   },
                   {
                     "role": "user",
-                    "content": "Hola, ¿cómo estás?"
+                    "content": query
                   }
                 ],
                 "stream", False,
                 "model": settings.llm_model,
                 "options": {
                     "num_predict": settings.num_predict,   # Max tokens to generate (-1 for infinite)
-                    "num_ctx": settings.num_ctx,      # Context window size
+                    "num_ctx": settings.num_ctx      # Context window size
                 }
             }
             res = await client.post("/api/chat", json=payload)
