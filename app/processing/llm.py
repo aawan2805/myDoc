@@ -1,7 +1,6 @@
 import httpx
 from app.errors import LLMTimeout, LLMUnavailabe
 from app.config import settings
-from app.models import Chunk
 
 class OllamaChat():
     async def answer(self, question: str, chunks):
@@ -16,7 +15,6 @@ class OllamaChat():
                 </document>
             """
         query = f"""            
-            user:
             <documentos>
                 {x}
             </documentos>
@@ -25,11 +23,11 @@ class OllamaChat():
                 {question}
             </pregunta>
         """
-        l.append({
+        l.append(
             {"role": "user", "content": query},
-        })
+        )
         try:
-            async with httpx.AsyncClient(base_url=settings.ollama_url, timeout=settings.llm_timeout, follow_redirects=True) as client:
+            async with httpx.AsyncClient(base_url=settings.ollama_url, timeout=settings.llm_timeout) as client:
                 payload = {
                     "messages": l,
                     "stream": False,
