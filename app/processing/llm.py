@@ -10,7 +10,7 @@ class OllamaChat():
         x = """"""
         for r in chunks:
             x += f"""
-                <document nombre='{r.Chunk.document.filename}' pagina='{r.Chunk.page}'>
+                <document nombre='{r.Document.filename}' pagina='{r.Chunk.page}'>
                     {r.Chunk.content}
                 </document>
             """
@@ -44,8 +44,8 @@ class OllamaChat():
             raise LLMTimeout
         except httpx.ConnectError:
             raise LLMUnavailabe
-        except httpx.HTTPStatusError:
-            raise
+        except:
+            raise LLMUnavailabe
 
     
 
