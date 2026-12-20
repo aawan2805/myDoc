@@ -25,11 +25,11 @@ async def ask(
     # Search in DB
     distancia_expr = Chunk.embedding.cosine_distance(embedded_question)
     result = await session.execute(
-        select(Chunk, distancia_expr.label("distancia"))
-        .options(joinedload(Chunk.document))
-        .where(Document=DocumentStatus.READY)
-        .where(distancia_expr < settings.max_distance)
-        .order_by(distancia_expr)
+        select(Chunk, Document, distancia_expr.label("distancia"))
+        .join(Chunk.document)
+        .where(Document.status=DocumentStatus.READY)
+        .where(distancia < settings.max_distance)
+        .order_by(distancia)
         .limit(settings.search_k)
     )
     found_chunks_question = result.all()
@@ -39,25 +39,7 @@ async def ask(
         # No chunks found means we return the message "Couldnt find results satisfying this query"
         return AskOut(question=question, answer="Lacking info.", answer_at=datetime.now(timezone.utc), sources=[])
     # Send the embedded query to Ollama Client
-    x = """"""
-    for r in found_chunks_question:
-        x += f"""
-            <document nombre='{r.chunk.document.filename}' pagina='{r.chunk.page}'>
-                {r.content}
-            </document>
-        """
-    query = f"""
-        system: {settings.llm_system_query}
-        
-        user:
-        <documentos>
-            {x}
-        </documentos>
-
-        <pregunta>
-            {question}
-        </pregunta>
-    """
-    llm_response = await OllamaChat.answer(query)    
-    return llm_response
     
+    llm_response = await OllamaChat().answer(question, found_chunks_question)    
+    return llm_response
+
