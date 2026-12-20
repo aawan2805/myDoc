@@ -34,21 +34,20 @@ async def ask(
     )
     found_chunks_question = result.all()
 
-    source_out = {}
-    for chunk in found_chunks_question:
-        if chunk.Document.id not in source_out:
-            source_out[chunk.Document.id] = SourceOut(document=chunk.Document)
-
-    for chunk in found_chunks_question:
-        aux = ChunkOut(id=chunk.Chunk.id, chunk_index=chunk.Chunk.chunk_index, page=chunk.Chunk.page or None, distance=chunk.distancia)
-        source_out[chunk.Document.id].chunks.append(aux)
-
     if not found_chunks_question:
         # No chunks found means we return the message "Couldnt find results satisfying this query"
         return AskOut(question=question, answer="Lacking info.", answer_at=datetime.now(timezone.utc), sources=[])
+
+    source_out = {}
+    for chunk in found_chunks_question:
+        if chunk.Document.id not in source_out:
+            source_out[chunk.Document.id] = SourceOut(document=chunk.Document, chunks=[])
+
+    for chunk in found_chunks_question:
+        aux = ChunkOut(id=chunk.Chunk.id, chunk_index=chunk.Chunk.chunk_index, content=chunk.Chunk.content, page=chunk.Chunk.page or None, distance=chunk.distancia)
+        source_out[chunk.Document.id].chunks.append(aux)
+
     # Send the embedded query to Ollama Client
-    
     llm_response = await OllamaChat().answer(question, found_chunks_question)
-    
     return AskOut(question=question, answer=llm_response, answer_at=datetime.now(timezone.utc), sources=list(sources_out.values()))
 
