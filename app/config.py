@@ -37,6 +37,7 @@ class Settings(BaseSettings):
         4. Si la respuesta no está en los documentos, responde exactamente: "Perdona, no puedo ayudarte con la información que has pedido." No inventes nada.
         5. Responde en español y de forma breve (máximo 5 frases).
     """
+    llm_no_data_found_message = "Lacking information. Could not satisfy user query."
 
 
 settings = Settings()
