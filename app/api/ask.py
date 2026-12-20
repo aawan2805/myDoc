@@ -19,7 +19,7 @@ router = APIRouter(prefix="/ask", tags=["ask"])
 async def ask(
     question: str,
     session: Annotated[AsyncSession, Depends(get_session)]
-) -> Document:
+) -> AskOut:
     # Do the question's embedding
     embedded_question = await run_in_threadpool(get_embedder().embed_query, question)
     # Search in DB
@@ -28,19 +28,19 @@ async def ask(
         select(Chunk, Document, distancia_expr.label("distancia"))
         .join(Chunk.document)
         .where(Document.status=DocumentStatus.READY)
-        .where(distancia < settings.max_distance)
-        .order_by(distancia)
+        .where(distancia_expr < settings.max_distance)
+        .order_by(distancia_expr)
         .limit(settings.search_k)
     )
     found_chunks_question = result.all()
 
     source_out = {}
     for chunk in found_chunks_question:
-        if chunk.Document.id not in chunks_out.keys():
+        if chunk.Document.id not in source_out:
             source_out[chunk.Document.id] = SourceOut(document=chunk.Document)
 
     for chunk in found_chunks_question:
-        aux = ChunkOut(id=chunk.Chunk.id, chunk_index=chunk.Chunk.index, page=chunk.Chunk.page or None, distance=chunk.distance)
+        aux = ChunkOut(id=chunk.Chunk.id, chunk_index=chunk.Chunk.chunk_index, page=chunk.Chunk.page or None, distance=chunk.distancia)
         source_out[chunk.Document.id].chunks.append(aux)
 
     if not found_chunks_question:
@@ -50,5 +50,5 @@ async def ask(
     
     llm_response = await OllamaChat().answer(question, found_chunks_question)
     
-    return AskOut(question=question, answer=llm_response, answer_at=datetime.now(timezone.utc), sources=sources_out)
+    return AskOut(question=question, answer=llm_response, answer_at=datetime.now(timezone.utc), sources=list(sources_out.values()))
 
