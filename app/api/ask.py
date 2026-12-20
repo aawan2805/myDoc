@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 
 router = APIRouter(prefix="/ask", tags=["ask"])
 
-@router.post("", status_code=status.HTTP_202_ACCEPTED, response_model=AskOut)
+@router.post("", status_code=status.HTTP_200_OK, response_model=AskOut)
 async def ask(
     question: str,
     session: Annotated[AsyncSession, Depends(get_session)]
@@ -36,7 +36,7 @@ async def ask(
 
     if not found_chunks_question:
         # No chunks found means we return the message "Couldnt find results satisfying this query"
-        return AskOut(question=question, answer="Lacking info.", answer_at=datetime.now(timezone.utc), sources=[])
+        return AskOut(question=question, answer=settings.llm_no_data_found_message, answer_at=datetime.now(timezone.utc), sources=[])
 
     source_out = {}
     for chunk in found_chunks_question:
