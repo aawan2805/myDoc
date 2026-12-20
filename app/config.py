@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     llm_num_predict: int = 150
     search_k: int = 4 # Para la búsqueda semántica
     max_distance: float = 0.6 # También es para la búsqueda semántica
+    llm_num_ctx: int = 8192
     llm_system_query: str = """
         Eres un asistente que responde preguntas sobre los documentos personales del usuario.
     
