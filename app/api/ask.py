@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
 from app.db import get_session
 from app.models import Chunk, Document, DocumentStatus
-from app.schemas import AskOut
+from app.schemas import AskOut, ChunkOut, SourceOut
 from app.processing.embeddings import get_embedder
 from app.processing.llm import OllamaChat
 from datetime import datetime, timezone
@@ -34,12 +34,21 @@ async def ask(
     )
     found_chunks_question = result.all()
 
+    source_out = {}
+    for chunk in found_chunks_question:
+        if chunk.Document.id not in chunks_out.keys():
+            source_out[chunk.Document.id] = SourceOut(document=chunk.Document)
+
+    for chunk in found_chunks_question:
+        aux = ChunkOut(id=chunk.Chunk.id, chunk_index=chunk.Chunk.index, page=chunk.Chunk.page or None, distance=chunk.distance)
+        source_out[chunk.Document.id].chunks.append(aux)
 
     if not found_chunks_question:
         # No chunks found means we return the message "Couldnt find results satisfying this query"
         return AskOut(question=question, answer="Lacking info.", answer_at=datetime.now(timezone.utc), sources=[])
     # Send the embedded query to Ollama Client
     
-    llm_response = await OllamaChat().answer(question, found_chunks_question)    
-    return llm_response
+    llm_response = await OllamaChat().answer(question, found_chunks_question)
+    
+    return AskOut(question=question, answer=llm_response, answer_at=datetime.now(timezone.utc), sources=sources_out)
 
