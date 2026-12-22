@@ -42,7 +42,7 @@ class LLMTimeout(AppError):
         super().__init__("Tiempo de respuesta del LLM agotado.")
 
 
-class LLMUnavailabe(AppError):
+class LLMUnavailable(AppError):
     def __init__(self) -> None:
         super().__init__("Modelo LLM no se encuentra disponible en estos momentos.")
 
