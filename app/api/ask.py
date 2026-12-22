@@ -57,6 +57,6 @@ async def ask(
         source_out[chunk.Document.id].chunks.append(aux)
 
     # Send the embedded query to Ollama Client
-    llm_response = await OllamaChat().answer(question, found_chunks_question)
+    llm_response = await OllamaChat().answer(body.question, found_chunks_question)
     return AskOut(question=body.question, answer=llm_response, answer_at=datetime.now(timezone.utc), sources=list(source_out.values()))
 
