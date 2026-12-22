@@ -43,9 +43,9 @@ class OllamaChat():
         except httpx.TimeoutException:
             raise LLMTimeout
         except httpx.ConnectError:
-            raise LLMUnavailabe
+            raise LLMUnavailable
         except:
-            raise LLMUnavailabe
+            raise LLMUnavailable
 
     
 
