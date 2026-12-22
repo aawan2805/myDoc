@@ -12,7 +12,7 @@ from app.errors import (
     FileTooLarge,
     UnsupportedFile,
     LLMTimeout,
-    LLMUnavailabe
+    LLMUnavailable
 )
 
 STATUS_CODES: dict[type[AppError], int] = {
@@ -22,7 +22,7 @@ STATUS_CODES: dict[type[AppError], int] = {
     FileTooLarge: status.HTTP_413_CONTENT_TOO_LARGE,
     UnsupportedFile: status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
     LLMTimeout: status.HTTP_504_GATEWAY_TIMEOUT,
-    LLMUnavailabe: status.HTTP_503_SERVICE_UNAVAILABLE
+    LLMUnavailable: status.HTTP_503_SERVICE_UNAVAILABLE
 }
 
 
