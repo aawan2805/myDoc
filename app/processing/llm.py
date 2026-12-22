@@ -1,5 +1,5 @@
 import httpx
-from app.errors import LLMTimeout, LLMUnavailabe
+from app.errors import LLMTimeout, LLMUnavailable
 from app.config import settings
 
 class OllamaChat():
