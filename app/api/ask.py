@@ -13,6 +13,8 @@ from app.processing.embeddings import get_embedder
 from app.processing.llm import OllamaChat
 from app.errors import LLMUnavailable
 from datetime import datetime, timezone
+import httpx
+
 
 router = APIRouter(prefix="/ask", tags=["ask"])
 
@@ -26,8 +28,8 @@ async def ask(
 ) -> AskOut:
     # Do the question's embedding
     try:
-        embedded_question = await run_in_threadpool(get_embedder().embed_query, question)
-    except:
+        embedded_question = await run_in_threadpool(get_embedder().embed_query, body.question)
+    except httpx.HTTPError:
         raise LLMUnavailable
     # Search in DB
     distancia_expr = Chunk.embedding.cosine_distance(embedded_question)
@@ -43,7 +45,7 @@ async def ask(
 
     if not found_chunks_question:
         # No chunks found means we return the message "Couldnt find results satisfying this query"
-        return AskOut(question=question, answer=settings.llm_no_data_found_message, answer_at=datetime.now(timezone.utc), sources=[])
+        return AskOut(question=body.question, answer=settings.llm_no_data_found_message, answer_at=datetime.now(timezone.utc), sources=[])
 
     source_out = {}
     for chunk in found_chunks_question:
@@ -56,5 +58,5 @@ async def ask(
 
     # Send the embedded query to Ollama Client
     llm_response = await OllamaChat().answer(question, found_chunks_question)
-    return AskOut(question=question, answer=llm_response, answer_at=datetime.now(timezone.utc), sources=list(source_out.values()))
+    return AskOut(question=body.question, answer=llm_response, answer_at=datetime.now(timezone.utc), sources=list(source_out.values()))
 
