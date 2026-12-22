@@ -1,5 +1,5 @@
 from typing import Annotated
-
+from pydantic import BaseModel
 from fastapi import APIRouter, Depends, status
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import select
@@ -11,23 +11,30 @@ from app.models import Chunk, Document, DocumentStatus
 from app.schemas import AskOut, ChunkOut, SourceOut
 from app.processing.embeddings import get_embedder
 from app.processing.llm import OllamaChat
+from app.errors import LLMUnavailabe
 from datetime import datetime, timezone
 
 router = APIRouter(prefix="/ask", tags=["ask"])
 
+class AskIn(BaseModel):
+    question: str
+
 @router.post("", status_code=status.HTTP_200_OK, response_model=AskOut)
 async def ask(
-    question: str,
+    body: AskIn,
     session: Annotated[AsyncSession, Depends(get_session)]
 ) -> AskOut:
     # Do the question's embedding
-    embedded_question = await run_in_threadpool(get_embedder().embed_query, question)
+    try:
+        embedded_question = await run_in_threadpool(get_embedder().embed_query, question)
+    except:
+        raise LLMUnavailable
     # Search in DB
     distancia_expr = Chunk.embedding.cosine_distance(embedded_question)
     result = await session.execute(
         select(Chunk, Document, distancia_expr.label("distancia"))
         .join(Chunk.document)
-        .where(Document.status=DocumentStatus.READY)
+        .where(Document.status == DocumentStatus.READY)
         .where(distancia_expr < settings.max_distance)
         .order_by(distancia_expr)
         .limit(settings.search_k)
