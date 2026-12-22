@@ -11,6 +11,8 @@ from app.errors import (
     EmptyFile,
     FileTooLarge,
     UnsupportedFile,
+    LLMTimeout,
+    LLMUnavailable
 )
 
 STATUS_CODES: dict[type[AppError], int] = {
@@ -19,6 +21,8 @@ STATUS_CODES: dict[type[AppError], int] = {
     DuplicateDocument: status.HTTP_409_CONFLICT,
     FileTooLarge: status.HTTP_413_CONTENT_TOO_LARGE,
     UnsupportedFile: status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+    LLMTimeout: status.HTTP_504_GATEWAY_TIMEOUT,
+    LLMUnavailable: status.HTTP_503_SERVICE_UNAVAILABLE
 }
 
 

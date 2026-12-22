@@ -35,3 +35,15 @@ class DuplicateDocument(AppError):
 class DocumentNotFound(AppError):
     def __init__(self) -> None:
         super().__init__("Documento no encontrado.")
+
+
+class LLMTimeout(AppError):
+    def __init__(self) -> None:
+        super().__init__("Tiempo de respuesta del LLM agotado.")
+
+
+class LLMUnavailable(AppError):
+    def __init__(self) -> None:
+        super().__init__("Modelo LLM no se encuentra disponible en estos momentos.")
+
+

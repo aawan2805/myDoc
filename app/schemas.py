@@ -22,8 +22,8 @@ class ChunkOut(BaseModel):
 
     id: UUID
     chunk_index: int
+    content: str
     page: int | None
-    embedding: list[float]
     distance: float | None  # solo se rellena al buscar
 
 
