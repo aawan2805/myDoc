@@ -11,7 +11,7 @@ from app.models import Chunk, Document, DocumentStatus
 from app.schemas import AskOut, ChunkOut, SourceOut
 from app.processing.embeddings import get_embedder
 from app.processing.llm import OllamaChat
-from app.errors import LLMUnavailabe
+from app.errors import LLMUnavailable
 from datetime import datetime, timezone
 
 router = APIRouter(prefix="/ask", tags=["ask"])
