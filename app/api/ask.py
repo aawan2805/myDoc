@@ -49,5 +49,5 @@ async def ask(
 
     # Send the embedded query to Ollama Client
     llm_response = await OllamaChat().answer(question, found_chunks_question)
-    return AskOut(question=question, answer=llm_response, answer_at=datetime.now(timezone.utc), sources=list(sources_out.values()))
+    return AskOut(question=question, answer=llm_response, answer_at=datetime.now(timezone.utc), sources=list(source_out.values()))
 
