@@ -42,7 +42,7 @@ class OllamaChat():
                 return res.json()["message"]["content"]
         except httpx.TimeoutException:
             raise LLMTimeout
-        except (httpx.ConnectError, httpx.HTTPError):
+        except httpx.HTTPError:
             raise LLMUnavailable
         except:
             raise LLMUnavailable
