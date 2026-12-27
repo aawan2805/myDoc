@@ -39,3 +39,9 @@ class AskOut(BaseModel):
     answer: str
     answer_at: datetime
     sources: list[SourceOut]
+
+
+class DocumentListItem(DocumentOut):
+    chunks_total: int
+    chunks_done: int
+    
