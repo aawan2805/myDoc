@@ -2,17 +2,17 @@ import hashlib
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, UploadFile, status
+from fastapi import APIRouter, Depends, Query, UploadFile, status
 from fastapi.concurrency import run_in_threadpool
-from sqlalchemy import select
+from sqlalchemy import select, func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.db import get_session
 from app.errors import DocumentNotFound, DuplicateDocument
-from app.models import Document, DocumentStatus
-from app.schemas import DocumentOut
+from app.models import Chunk, Document, DocumentStatus
+from app.schemas import DocumentListItem, DocumentOut
 from app.storage import LocalStorage
 from app.celery_tasks import process_document
 from app.uploads import detect_extension, read_upload
@@ -86,6 +86,32 @@ async def enqueue(document: Document) -> None:
     except Exception:
         pass
 
+@router.get("", response_model=list[DocumentListItem])
+async def list_documents(
+    session: Annotated[AsyncSession, Depends(get_session)],
+    # ge/le: FastAPI rechaza con 422 cualquier valor fuera de 1..100.
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+) -> list[DocumentListItem]:
+    chunks_total = func.count(Chunk.id).label("chunks_total")
+    chunks_done = func.count(Chunk.embedding).label("chunks_done") 
+
+    result = await session.execute(
+        select(Document, chunks_total, chunks_done)
+        # LEFT JOIN
+        .outerjoin(Chunk, Chunk.document_id == Document.id)
+        .group_by(Document.id)
+        .order_by(Document.created_at.desc(), Document.id.desc())
+        .limit(limit)
+    )
+
+    return [
+        DocumentListItem(
+            **DocumentOut.model_validate(row.Document).model_dump(),
+            chunks_total=row.chunks_total,
+            chunks_done=row.chunks_done,
+        )
+        for row in result.all()
+    ]
 
 @router.get("/{document_id}", response_model=DocumentOut)
 async def get_document(
