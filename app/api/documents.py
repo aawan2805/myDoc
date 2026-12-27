@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
 from app.db import get_session
 from app.errors import DocumentNotFound, DuplicateDocument
-from app.models import Document
+from app.models import Document, DocumentStatus
 from app.schemas import DocumentOut
 from app.storage import LocalStorage
 from app.celery_tasks import process_document
@@ -37,11 +37,24 @@ async def upload_document(
     extension = detect_extension(content, filename)
     content_hash = hashlib.sha256(content).hexdigest()
 
+    key = f"{content_hash}.{extension}"
+
     if existing := await find_by_hash(session, content_hash):
-        raise DuplicateDocument(existing.id)
+        if existing.status != DocumentStatus.FAILED:
+            raise DuplicateDocument(existing.id)
+        # Ya lo teníamos, pero falló. Si lo vuelve a subir es que le interesa:
+        # lo reintentamos. Guardamos los bytes otra vez por si el fallo fue que
+        # el archivo no estaba en disco (misma clave = lo sobrescribe, sin duplicar).
+        await run_in_threadpool(storage.save, key, content)
+        existing.status = DocumentStatus.PENDING
+        existing.error = None
+        await session.commit()
+        # updated_at lo calcula la BD al hacer UPDATE: hay que volver a leerlo.
+        await session.refresh(existing)
+        await enqueue(existing)
+        return existing
 
     # Escribir en disco bloquea: lo hace otro hilo para no parar el event loop.
-    key = f"{content_hash}.{extension}"
     await run_in_threadpool(storage.save, key, content)
 
     document = Document(filename=filename, description=description, content_hash=content_hash)
@@ -59,6 +72,12 @@ async def upload_document(
         await run_in_threadpool(storage.delete, key)
         raise
 
+    await enqueue(document)
+    return document
+
+
+async def enqueue(document: Document) -> None:
+    """Manda el documento a la cola de Celery para que el worker lo procese."""
     # Encolar es una llamada de red a Redis (bloqueante): va a otro hilo.
     # Si Redis no responde, no fallamos: el documento queda en pending y la
     # tarea periódica de rescate lo encolará más tarde.
@@ -66,8 +85,6 @@ async def upload_document(
         await run_in_threadpool(process_document.delay, str(document.id))
     except Exception:
         pass
-
-    return document
 
 
 @router.get("/{document_id}", response_model=DocumentOut)
