@@ -13,6 +13,8 @@ y no dependan de nada externo:
 Cómo ejecutarlos (con `docker compose up db` levantado):
     uv run pytest
 Si la BD no está accesible, los tests de la API se saltan (los de chunking no).
+En el CI se define REQUIRE_TEST_DB=1: ahí, sin BD, fallan en vez de saltarse,
+porque un test saltado cuenta como "verde" y no queremos mergear sin probar.
 """
 
 import os
@@ -63,7 +65,10 @@ async def engine(anyio_backend):
     try:
         await create_test_database()
     except OSError as error:
-        pytest.skip(f"No hay Postgres para tests en {TEST_DATABASE_URL}: {error}")
+        message = f"No hay Postgres para tests en {TEST_DATABASE_URL}: {error}"
+        if os.environ.get("REQUIRE_TEST_DB") == "1":
+            pytest.fail(message)
+        pytest.skip(message)
 
     engine = create_async_engine(TEST_DATABASE_URL, poolclass=NullPool)
     async with engine.begin() as conn:

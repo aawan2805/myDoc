@@ -1,0 +1,61 @@
+# Se ejecuta en cada PR y en cada push a main. Si algo falla, el PR no se puede mergear
+# (lo exige la regla de la rama main en GitHub).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Si subes otro commit al mismo PR, se cancela la ejecución anterior.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api:
+    name: API (pytest)
+    runs-on: ubuntu-latest
+    # Un Postgres con pgvector de verdad, solo para esta ejecución.
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: mydoc
+          POSTGRES_PASSWORD: mydoc
+          POSTGRES_DB: mydoc
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U mydoc"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql+asyncpg://mydoc:mydoc@localhost:5432/mydoc_test
+      # Sin BD, los tests de la API fallan en vez de saltarse (ver tests/conftest.py).
+      REQUIRE_TEST_DB: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync --frozen
+      - run: uv run pytest
+
+  web:
+    name: Web (lint, tests, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      # El build también comprueba los tipos de TypeScript (tsc -b).
+      - run: npm run build
