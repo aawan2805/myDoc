@@ -4,7 +4,7 @@
 
 Ask questions about your own documents and get an answer with the passages it came from.
 
-myDoc is a retrieval-augmented generation (RAG) app for personal paperwork such as contracts, insurance policies and warranties. The language models run on your computer with [Ollama](https://ollama.com), so your documents and questions are never sent to an external AI service.
+myDoc is a retrieval-augmented generation (RAG) app for personal paperwork such as contracts, insurance policies and warranties. The language models run in a local [Ollama](https://ollama.com) container, so your documents and questions are never sent to an external AI service.
 
 ![myDoc answering when a car insurance policy expires, with the source passage below the answer](docs/images/mydoc.png)
 
@@ -29,7 +29,7 @@ flowchart LR
     files --> worker
     worker -->|chunks and vectors| db[("PostgreSQL<br/>pgvector")]
     api -->|vector search| db
-    worker -->|embeddings| ollama["Ollama<br/>on your computer"]
+    worker -->|embeddings| ollama["Ollama<br/>container"]
     api -->|embeddings and answers| ollama
 ```
 
@@ -50,16 +50,9 @@ flowchart LR
 
 ## Getting started
 
-You need [Docker](https://docs.docker.com/get-docker/) with Docker Compose, [Ollama](https://ollama.com/download) and about 3 GB of free disk space for the models.
+You need [Docker](https://docs.docker.com/get-docker/) with Docker Compose and about 3 GB of free disk space for the models. No GPU is needed: Ollama runs on the CPU, which makes answers slower.
 
-1. Download the two models:
-
-   ```bash
-   ollama pull embeddinggemma:300m
-   ollama pull llama3.2:3b
-   ```
-
-2. Clone the repository and create your settings file:
+1. Clone the repository and create your settings file:
 
    ```bash
    git clone https://github.com/aawan2805/mydoc.git
@@ -67,16 +60,16 @@ You need [Docker](https://docs.docker.com/get-docker/) with Docker Compose, [Oll
    cp .env.example .env
    ```
 
-3. With Ollama running, start everything else. Database migrations are applied automatically.
+2. Start everything. The first time, the `ollama-init` service downloads the two models (about 3 GB) and the API and worker wait until it finishes. Later starts reuse them from a Docker volume. Database migrations are applied automatically.
 
    ```bash
    docker compose up --build
    ```
 
-4. Open <http://localhost:5173>, upload a document and ask about it once it shows **Listo** (ready).
+3. Open <http://localhost:5173>, upload a document and ask about it once it shows **Listo** (ready).
 
 > [!NOTE]
-> On Linux, Ollama only accepts connections from the same machine by default, so the containers can't reach it. Set `OLLAMA_HOST=0.0.0.0` for the Ollama service and block port 11434 from your network, because Ollama has no login.
+> Ollama's port isn't published on your computer, because Ollama has no login. Only the API and the worker can reach it, over Docker's internal network.
 
 ## API
 
@@ -153,7 +146,7 @@ web/            React app
 
 ## Roadmap
 
-- [ ] Run Ollama inside Docker Compose, so there is nothing to install separately
+- [x] Run Ollama inside Docker Compose, so there is nothing to install separately
 - [ ] Measure answer quality with a fixed set of questions
 - [ ] Read scanned PDFs with OCR
 - [ ] Deploy to AWS

@@ -13,7 +13,7 @@ class Settings(BaseSettings):
 
     # Procesado en segundo plano
     redis_url: str = "redis://localhost:6379/0"
-    # Ollama corre en tu ordenador. Desde Docker se llega a él por host.docker.internal.
+    # En Docker Compose es http://ollama:11434 (lo fija el docker-compose.yml).
     ollama_url: str = "http://localhost:11434"
     embedding_model: str = "embeddinggemma:300m"
     embedding_batch_size: int = 50
