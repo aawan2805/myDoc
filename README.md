@@ -50,7 +50,7 @@ flowchart LR
 
 ## Getting started
 
-You need [Docker](https://docs.docker.com/get-docker/) with Docker Compose and about 3 GB of free disk space for the models. No GPU is needed: Ollama runs on the CPU, which makes answers slower.
+You need [Docker](https://docs.docker.com/get-docker/) with Docker Compose and about 3 GB of free disk space for the models. No GPU is needed: the Ollama container runs on the CPU, so an answer can take several seconds.
 
 1. Clone the repository and create your settings file:
 
@@ -69,7 +69,12 @@ You need [Docker](https://docs.docker.com/get-docker/) with Docker Compose and a
 3. Open <http://localhost:5173>, upload a document and ask about it once it shows **Listo** (ready).
 
 > [!NOTE]
-> Ollama's port isn't published on your computer, because Ollama has no login. Only the API and the worker can reach it, over Docker's internal network.
+> Ollama's port isn't published on your computer, because Ollama has no login. Only the API and the worker can reach it, over Docker's internal network. To manage it, run commands inside its container:
+>
+> ```bash
+> docker compose exec ollama ollama list   # downloaded models
+> docker compose exec ollama ollama ps     # models loaded in memory
+> ```
 
 ## API
 
@@ -97,7 +102,7 @@ Settings are read from `.env`. These are the ones you are most likely to change:
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `LLM_MODEL` | `llama3.2:3b` | Ollama model that writes the answers |
+| `LLM_MODEL` | `llama3.2:3b` | Ollama model that writes the answers. A new one is downloaded on the next start |
 | `LLM_TIMEOUT` | `120` | Seconds to wait for an answer |
 | `LLM_NUM_PREDICT` | `150` | Maximum length of an answer, in tokens |
 | `SEARCH_K` | `4` | Maximum number of chunks given to the model |
